@@ -4,7 +4,7 @@
 
 Projeto pessoal que compara quanto um valor renderia em poupança, CDB, LCI/LCA e Tesouro Direto, já com impostos e taxas. Usa dados do Banco Central e do Tesouro Nacional.
 
-<!-- Endereço do site: incluir aqui depois de publicar. -->
+No ar em https://simulador-renda-fixa-nine.vercel.app. A hospedagem é gratuita, e a primeira simulação pode levar até um minuto.
 
 As simulações mantêm as taxas atuais até o fim do prazo e não são recomendação de investimento.
 
