@@ -14,10 +14,15 @@ export default defineConfig({
     ? undefined
     : [
         { command: 'node telas/api-falsa.ts', url: 'http://localhost:8000/indicadores/ultimos' },
-        {
-          command: 'node servidor/server.js',
-          url: 'http://localhost:3000/saude',
-          env: { API_URL: 'http://localhost:8000', HOSTNAME: '0.0.0.0', PORT: '3000' },
-        },
+        tela(3000, 'http://localhost:8000'),
+        tela(3001, 'http://localhost:8000/atrasada'),
       ],
 })
+
+function tela(porta: number, api: string) {
+  return {
+    command: 'node servidor/server.js',
+    url: `http://localhost:${porta}/saude`,
+    env: { API_URL: api, HOSTNAME: '0.0.0.0', PORT: String(porta) },
+  }
+}

@@ -1,7 +1,7 @@
 import datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, MetaData, Numeric
+from sqlalchemy import DateTime, ForeignKey, Identity, MetaData, Numeric
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -42,3 +42,13 @@ class TituloTesouro(Base):
     data_base: Mapped[datetime.date]
     taxa_compra: Mapped[Decimal] = mapped_column(Numeric)
     preco_compra: Mapped[Decimal] = mapped_column(Numeric)
+
+
+class Coleta(Base):
+    __tablename__ = "coleta"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    inicio: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
+    fim: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True))
+    # Falso quando ao menos uma das fontes falhou.
+    sucesso: Mapped[bool]

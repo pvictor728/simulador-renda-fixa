@@ -77,6 +77,18 @@ test.describe('celular', () => {
   })
 })
 
+for (const width of [320, 768, 1366]) {
+  test(`aviso de taxas velhas em ${width}px`, async ({ page }) => {
+    test.skip(Boolean(process.env.ENDERECO), 'depende da API falsa')
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('http://localhost:3001')
+    await expect(
+      page.getByText('última atualização completa das taxas foi em 15/12/2026'),
+    ).toBeVisible()
+    expect(await problemas(page)).toEqual([])
+  })
+}
+
 /** Procura rolagem lateral, texto cortado ou sobreposto e linhas diferentes entre si. */
 function problemas(page: Page) {
   return page.evaluate(() => {

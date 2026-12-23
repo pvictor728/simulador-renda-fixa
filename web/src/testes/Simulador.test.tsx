@@ -178,3 +178,17 @@ it('mantém o último resultado quando um novo cálculo falha', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível calcular')
   expect(screen.getByText(/termina na frente/)).toBeVisible()
 })
+
+it('avisa só quando as taxas estão velhas', () => {
+  const props = { pedidoInicial: PEDIDO, resultadoInicial: { simulacao: SIMULACAO, erro: null } }
+  const { rerender } = render(
+    <Simulador {...props} ultimaColeta={{ data: '2026-12-15', atrasada: false }} />,
+  )
+  expect(screen.queryByText(/taxas foi em/)).toBeNull()
+
+  rerender(<Simulador {...props} ultimaColeta={{ data: '2026-12-15', atrasada: true }} />)
+  expect(screen.getByText(/atualização completa das taxas foi em 15\/12\/2026/)).toBeVisible()
+
+  rerender(<Simulador {...props} ultimaColeta={{ data: null, atrasada: true }} />)
+  expect(screen.getByText(/ainda não foram atualizadas/)).toBeVisible()
+})

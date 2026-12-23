@@ -4,13 +4,14 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from simulador.banco import obter_sessao
-from simulador.modelos import Indicador, Valor
+from simulador.config import FUSO, hoje
+from simulador.modelos import Coleta, Indicador, Valor
 from simulador.simulacoes import router
 
 app = FastAPI(
@@ -21,6 +22,9 @@ app = FastAPI(
 app.include_router(router)
 
 Sessao = Annotated[Session, Depends(obter_sessao)]
+
+
+DIAS_UTEIS_ATE_AVISAR = 3
 
 
 class IndicadorResposta(BaseModel):
@@ -41,6 +45,11 @@ class ValorResposta(BaseModel):
 
 class UltimoValorResposta(IndicadorResposta, ValorResposta):
     pass
+
+
+class UltimaColetaResposta(BaseModel):
+    data: datetime.date | None
+    atrasada: bool
 
 
 @app.get("/saude", tags=["saúde"])
@@ -94,3 +103,21 @@ def listar_valores(
     if fim:
         consulta = consulta.where(Valor.data <= fim)
     return sessao.scalars(consulta.order_by(Valor.data.desc()).limit(limite)).all()
+
+
+@app.get("/coletas/ultima", tags=["coletas"])
+def ultima_coleta(sessao: Sessao) -> UltimaColetaResposta:
+    """Última coleta em que todas as fontes responderam."""
+    fim = sessao.scalar(select(func.max(Coleta.fim)).where(Coleta.sucesso))
+    if fim is None:
+        return UltimaColetaResposta(data=None, atrasada=True)
+    data = fim.astimezone(FUSO).date()
+    return UltimaColetaResposta(
+        data=data, atrasada=dias_uteis(data, hoje()) > DIAS_UTEIS_ATE_AVISAR
+    )
+
+
+def dias_uteis(inicio: datetime.date, fim: datetime.date) -> int:
+    """Dias de segunda a sexta depois do início, até o fim. Não desconta feriados."""
+    dias = (inicio + datetime.timedelta(days=n) for n in range(1, (fim - inicio).days + 1))
+    return sum(dia.weekday() < 5 for dia in dias)

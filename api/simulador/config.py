@@ -4,6 +4,8 @@ from zoneinfo import ZoneInfo
 from pydantic_settings import BaseSettings
 from sqlalchemy import URL
 
+FUSO = ZoneInfo("America/Sao_Paulo")
+
 
 class Config(BaseSettings):
     db_host: str = "localhost"
@@ -29,4 +31,4 @@ config = Config()
 
 
 def hoje() -> date:
-    return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    return datetime.now(FUSO).date()

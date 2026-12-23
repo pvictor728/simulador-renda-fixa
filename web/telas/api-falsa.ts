@@ -79,8 +79,13 @@ function simular(pedido: Pedido): Simulacao {
 
 createServer(async (pedido, resposta) => {
   resposta.setHeader('Content-Type', 'application/json')
-  if (pedido.url === '/simulacoes') {
+  // O prefixo /atrasada simula dados velhos.
+  const atrasada = Boolean(pedido.url?.startsWith('/atrasada'))
+  const caminho = pedido.url?.replace('/atrasada', '')
+  if (caminho === '/simulacoes') {
     resposta.end(JSON.stringify(simular(JSON.parse(await text(pedido)) as Pedido)))
+  } else if (caminho === '/coletas/ultima') {
+    resposta.end(JSON.stringify({ data: '2026-12-15', atrasada }))
   } else {
     const poupanca = { codigo: 'poupanca', nome: 'Poupança', unidade: '% ao mês', valor: '0.6695' }
     resposta.end(JSON.stringify([{ ...poupanca, data: HOJE }]))

@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { emReaisCurto } from '@/lib/formato'
+import { data, emReaisCurto } from '@/lib/formato'
 import { conclusao } from '@/lib/frases'
-import type { Codigo, Indicador, Pedido, Resultado, Valores } from '@/lib/tipos'
+import type { Codigo, Indicador, Pedido, Resultado, UltimaColeta, Valores } from '@/lib/tipos'
 import { useSimulacao } from '@/lib/useSimulacao'
 import { CampoLista } from './CampoLista'
 import { Detalhe } from './Detalhe'
@@ -16,9 +16,10 @@ interface Props {
   pedidoInicial: Pedido
   resultadoInicial: Resultado
   poupanca?: Indicador
+  ultimaColeta?: UltimaColeta | null
 }
 
-export function Simulador({ pedidoInicial, resultadoInicial, poupanca }: Props) {
+export function Simulador({ pedidoInicial, resultadoInicial, poupanca, ultimaColeta }: Props) {
   const [valores, setValores] = useState<Valores>(pedidoInicial)
   const [aberto, setAberto] = useState<Codigo | null>(null)
   const [escolhido, setEscolhido] = useState<Codigo | null>(null)
@@ -63,6 +64,13 @@ export function Simulador({ pedidoInicial, resultadoInicial, poupanca }: Props) 
               <p className="apoio">
                 Você teria guardado {emReaisCurto(primeiro.investido)}. Escolha um para ver a conta.
               </p>
+              {ultimaColeta?.atrasada && (
+                <p className="apoio">
+                  {ultimaColeta.data
+                    ? `A última atualização completa das taxas foi em ${data(ultimaColeta.data)}.`
+                    : 'As taxas ainda não foram atualizadas por completo.'}
+                </p>
+              )}
             </div>
 
             <Investimentos

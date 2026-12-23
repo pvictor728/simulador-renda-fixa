@@ -1,21 +1,24 @@
 import logging
 import sys
 from dataclasses import asdict
-from datetime import date
+from datetime import UTC, date, datetime
 
 import httpx
 from sqlalchemy import delete, func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from simulador.banco import NovaSessao
+from simulador.banco import NovaSessao, trava
 from simulador.bcb import BancoCentral
 from simulador.config import config, hoje
 from simulador.fontes import FalhaNaFonte
-from simulador.modelos import Indicador, TituloTesouro, Valor
+from simulador.modelos import Coleta, Indicador, TituloTesouro, Valor
 from simulador.tesouro import TesouroTransparente
 
 log = logging.getLogger("coleta")
+
+# Número qualquer, desde que só a coleta use.
+TRAVA = 7281
 
 
 def coletar_indicadores(
@@ -66,15 +69,33 @@ def coletar_titulos(sessao: Session, tesouro: TesouroTransparente, hoje: date) -
     return True
 
 
+def coletar(
+    banco_central: BancoCentral, tesouro: TesouroTransparente, inicio: date, hoje: date
+) -> bool:
+    """Coleta tudo e registra o resultado. Se já houver outra em andamento, não faz nada."""
+    with trava(TRAVA) as livre, NovaSessao() as sessao:
+        if not livre:
+            log.warning("já existe uma coleta em andamento")
+            return True
+        comeco = datetime.now(UTC)
+        resultados = [
+            coletar_indicadores(sessao, banco_central, inicio, hoje),
+            coletar_titulos(sessao, tesouro, hoje),
+        ]
+        sucesso = all(resultados)
+        sessao.add(Coleta(inicio=comeco, fim=datetime.now(UTC), sucesso=sucesso))
+        sessao.commit()
+        return sucesso
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    with httpx.Client(timeout=30) as http, NovaSessao() as sessao:
-        resultados = [
-            coletar_indicadores(sessao, BancoCentral(http), config.inicio_historico, hoje()),
-            coletar_titulos(sessao, TesouroTransparente(http), hoje()),
-        ]
-    return 0 if all(resultados) else 1
+    with httpx.Client(timeout=30) as http:
+        sucesso = coletar(
+            BancoCentral(http), TesouroTransparente(http), config.inicio_historico, hoje()
+        )
+    return 0 if sucesso else 1
 
 
 if __name__ == "__main__":

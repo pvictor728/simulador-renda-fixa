@@ -6,6 +6,7 @@ x-app: &app
     DB_HOST: banco
     DB_PASSWORD: ${POSTGRES_PASSWORD:?preencha o arquivo .env}
     INICIO_HISTORICO: ${INICIO_HISTORICO:-2020-01-01}
+    TZ: America/Fortaleza
 
 services:
   banco:
@@ -33,6 +34,17 @@ services:
   coleta:
     <<: *app
     command: ["python", "-m", "simulador.coleta"]
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+
+  # Repete a coleta todo dia, no horário definido em api/agenda.
+  agendador:
+    <<: *app
+    build:
+      context: ./api
+      target: agendador
+    restart: on-failure
     depends_on:
       migracao:
         condition: service_completed_successfully

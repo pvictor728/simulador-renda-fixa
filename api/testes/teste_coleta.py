@@ -3,9 +3,10 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from simulador.coleta import coletar_indicadores, coletar_titulos
+from simulador.banco import trava
+from simulador.coleta import TRAVA, coletar, coletar_indicadores, coletar_titulos
 from simulador.fontes import FalhaNaFonte
-from simulador.modelos import TituloTesouro, Valor
+from simulador.modelos import Coleta, TituloTesouro, Valor
 from simulador.tesouro import Titulo
 
 INICIO = date(2026, 12, 1)
@@ -101,3 +102,36 @@ def teste_titulos_sao_trocados_e_sobrevivem_a_uma_falha(sessao):
 
     assert not coletar_titulos(sessao, TesouroFalso(), HOJE)
     assert vencimentos() == [atual, novo]
+
+
+def teste_noite_com_falha_e_recuperada_na_seguinte(sessao):
+    def registros():
+        return list(sessao.scalars(select(Coleta.sucesso).order_by(Coleta.id)))
+
+    tesouro = TesouroFalso(date(2028, 3, 1))
+    dias = {date(2026, 12, d): f"5.{d}" for d in (17, 18, 21, 22)}
+    banco_central = BancoCentralFalso({DOLAR: dias})
+    assert coletar(banco_central, tesouro, INICIO, date(2026, 12, 17))
+
+    banco_central.series[DOLAR] = FalhaNaFonte("fora do ar")
+    assert not coletar(banco_central, tesouro, INICIO, date(2026, 12, 18))
+    assert registros() == [True, False]
+    assert len(salvos(sessao)) == 1
+
+    banco_central.series[DOLAR] = dias
+    assert coletar(banco_central, tesouro, INICIO, HOJE)
+    assert registros() == [True, False, True]
+    assert sorted(data for _, data in salvos(sessao)) == sorted(dias)
+
+
+def teste_duas_coletas_ao_mesmo_tempo(sessao):
+    banco_central = BancoCentralFalso({DOLAR: {HOJE: "5.66"}})
+    tesouro = TesouroFalso(date(2028, 3, 1))
+
+    with trava(TRAVA) as livre:
+        assert livre
+        assert coletar(banco_central, tesouro, INICIO, HOJE)
+        assert banco_central.pedidos == {}
+
+    assert coletar(banco_central, tesouro, INICIO, HOJE)
+    assert banco_central.pedidos[DOLAR] == (INICIO, HOJE)

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
 import { POST } from '@/app/api/simulacoes/route'
-import { listarIndicadores, simular } from '@/lib/servidor'
+import { buscarUltimaColeta, listarIndicadores, simular } from '@/lib/servidor'
 import type { Pedido } from '@/lib/tipos'
 
 const PEDIDO: Pedido = {
@@ -53,6 +53,7 @@ it('responde 502 quando a API está fora do ar', async () => {
 it('a página recebe uma mensagem, e não uma exceção', async () => {
   responder(foraDoAr)
   expect(await listarIndicadores()).toEqual([])
+  expect(await buscarUltimaColeta()).toBeNull()
   expect(await simular(PEDIDO)).toMatchObject({ simulacao: null, erro: expect.any(String) })
 
   responder(() => new Response(null, { status: 503 }))

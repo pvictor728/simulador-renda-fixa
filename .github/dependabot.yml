@@ -19,6 +19,9 @@ updates:
       # O typescript-eslint ainda não aceita o TypeScript 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Acompanha a versão do Node usada nas imagens.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directories: [/api, /web]

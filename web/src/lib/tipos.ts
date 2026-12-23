@@ -67,4 +67,10 @@ export interface Indicador {
   valor: string
 }
 
+/** Última vez em que todas as fontes responderam. */
+export interface UltimaColeta {
+  data: string | null
+  atrasada: boolean
+}
+
 export type Resultado = { simulacao: Simulacao; erro: null } | { simulacao: null; erro: string }

@@ -7,7 +7,7 @@ from sqlalchemy import delete
 from simulador.api import app
 from simulador.banco import NovaSessao
 from simulador.config import config
-from simulador.modelos import TituloTesouro, Valor
+from simulador.modelos import Coleta, TituloTesouro, Valor
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -22,6 +22,7 @@ def sessao():
     with NovaSessao() as sessao:
         sessao.execute(delete(Valor))
         sessao.execute(delete(TituloTesouro))
+        sessao.execute(delete(Coleta))
         sessao.commit()
         yield sessao
 

@@ -6,6 +6,11 @@ Projeto pessoal que compara quanto um valor renderia em poupança, CDB, LCI/LCA 
 
 As simulações mantêm as taxas atuais até o fim do prazo e não são recomendação de investimento.
 
+<p>
+  <img src="docs/computador.png" alt="Simulador no computador, com a lista de investimentos ao lado da conta e do gráfico" width="73%">
+  <img src="docs/celular.png" alt="Simulador no celular, com um investimento por linha" width="25%">
+</p>
+
 ## Tecnologias
 
 - **Tela:** Next.js, React, TypeScript e Recharts
@@ -22,7 +27,7 @@ docker compose up -d --build
 
 A tela abre em http://localhost:3000 e a documentação da API, em http://localhost:8000/docs. A primeira coleta de dados leva cerca de um minuto.
 
-Para atualizar os dados:
+Os dados são atualizados ao subir e todo dia às 21h30, no horário de Fortaleza, enquanto os contêineres estiverem ligados. Se a coleta falhar, a seguinte busca os dias que faltaram. Para atualizar na hora:
 
 ```
 docker compose run --rm coleta
@@ -43,6 +48,7 @@ docker compose stop
 | `GET /indicadores` | Indicadores coletados |
 | `GET /indicadores/ultimos` | Último valor de cada indicador |
 | `GET /indicadores/{codigo}/valores` | Histórico por período |
+| `GET /coletas/ultima` | Data da última coleta completa e se está atrasada |
 | `GET /saude` | Situação da API e do banco |
 
 ## Regras aplicadas

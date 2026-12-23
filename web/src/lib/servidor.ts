@@ -1,6 +1,6 @@
 import 'server-only'
 import { falha, FORA_DO_AR, lerResultado } from './resultado'
-import type { Indicador, Pedido, Resultado } from './tipos'
+import type { Indicador, Pedido, Resultado, UltimaColeta } from './tipos'
 
 const LIMITE_MS = 10_000
 const DEZ_MINUTOS = 600
@@ -27,14 +27,19 @@ export async function simular(pedido: Pedido): Promise<Resultado> {
 }
 
 /** Lista vazia se a API não responder: a página abre mesmo assim. */
-export async function listarIndicadores(): Promise<Indicador[]> {
+export const listarIndicadores = async () =>
+  (await buscar<Indicador[]>('/indicadores/ultimos')) ?? []
+
+export const buscarUltimaColeta = () => buscar<UltimaColeta>('/coletas/ultima')
+
+async function buscar<T>(caminho: string): Promise<T | null> {
   try {
-    const resposta = await fetch(`${urlDaApi()}/indicadores/ultimos`, {
+    const resposta = await fetch(urlDaApi() + caminho, {
       next: { revalidate: DEZ_MINUTOS },
       signal: AbortSignal.timeout(LIMITE_MS),
     })
-    return resposta.ok ? ((await resposta.json()) as Indicador[]) : []
+    return resposta.ok ? ((await resposta.json()) as T) : null
   } catch {
-    return []
+    return null
   }
 }

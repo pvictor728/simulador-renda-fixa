@@ -1,0 +1,2 @@
+# Depois das 19h, quando o Banco Central já publicou o dólar e a Selic do dia.
+30 21 * * * python -m simulador.coleta
