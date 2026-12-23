@@ -1,0 +1,76 @@
+name: simulador-renda-fixa
+
+x-app: &app
+  build: ./api
+  environment:
+    DB_HOST: banco
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?preencha o arquivo .env}
+    INICIO_HISTORICO: ${INICIO_HISTORICO:-2020-01-01}
+
+services:
+  banco:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: simulador
+      POSTGRES_USER: simulador
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?preencha o arquivo .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck: &banco-pronto
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "simulador"]
+      interval: 3s
+      retries: 20
+
+  migracao:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  coleta:
+    <<: *app
+    command: ["python", "-m", "simulador.coleta"]
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migracao:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/saude', timeout=3)"]
+      interval: 5s
+      retries: 10
+
+  banco-testes:
+    image: postgres:17-alpine
+    profiles: [testes]
+    environment:
+      POSTGRES_DB: simulador_testes
+      POSTGRES_USER: simulador
+      POSTGRES_PASSWORD: testes
+    tmpfs: /var/lib/postgresql/data
+    healthcheck: *banco-pronto
+
+  testes:
+    build:
+      context: ./api
+      target: testes
+    profiles: [testes]
+    environment:
+      DB_HOST: banco-testes
+      DB_NAME: simulador_testes
+      DB_PASSWORD: testes
+    depends_on:
+      banco-testes:
+        condition: service_healthy
+
+volumes:
+  dados:

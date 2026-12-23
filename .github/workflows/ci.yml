@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  POSTGRES_PASSWORD: valor-ficticio
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose --profile testes build testes
+      - run: docker compose run --rm --no-deps testes ruff check .
+      - run: docker compose run --rm --no-deps testes ruff format --check .
+      - run: docker compose run --rm testes
+
+  imagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build
