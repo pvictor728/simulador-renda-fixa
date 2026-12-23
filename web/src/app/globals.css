@@ -1,0 +1,622 @@
+/* Cores tiradas das cédulas do real: amarelo da de 20, azul da de 100. */
+:root {
+  --amarelo: #f7bf2d;
+  --amarelo-escuro: #d29a0c;
+  --azul: #174f94;
+  --azul-claro: #c3d5ea;
+  --tinta: #1e1a10;
+  --tinta-2: #5f5a4e;
+  --apagado: #b8b2a4;
+  --linha: #e4e0d6;
+  --erro: #a3260f;
+
+  font-size: 17px;
+  line-height: 1.5;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--tinta);
+  background: #fff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+button,
+input,
+select {
+  padding: 0;
+  font: inherit;
+  font-variant-numeric: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 3px;
+}
+
+.largura {
+  --margem: 16px;
+
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-right: max(var(--margem), env(safe-area-inset-right));
+  padding-left: max(var(--margem), env(safe-area-inset-left));
+}
+
+/* Pergunta */
+
+.pergunta {
+  background: var(--amarelo);
+}
+
+.pergunta h1 {
+  padding-top: max(14px, env(safe-area-inset-top));
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.frase {
+  max-width: 21em;
+  margin-top: clamp(14px, 4vw, 56px);
+  font-size: clamp(32px, 4.6vw, 52px);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.campo {
+  display: inline-flex;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  border-bottom: 3px solid;
+  cursor: text;
+}
+
+.campo:hover {
+  background: #ffffff59;
+}
+
+.campo:focus-within {
+  background: #fff;
+  outline: 3px solid var(--tinta);
+}
+
+.campo:has([aria-invalid='true']) {
+  color: var(--erro);
+}
+
+/* A cópia invisível do texto dá a largura do campo. */
+.elastico {
+  display: inline-grid;
+}
+
+.elastico::after {
+  content: attr(data-texto);
+  min-width: 1ch;
+  visibility: hidden;
+  height: 0;
+  white-space: pre;
+}
+
+.elastico input,
+.elastico select {
+  width: 0;
+  min-width: 100%;
+  outline: 0;
+  appearance: none;
+}
+
+.elastico select {
+  cursor: pointer;
+}
+
+.elastico option {
+  font-size: 1rem;
+  color: var(--tinta);
+  background: #fff;
+}
+
+.erro-pergunta {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.erro-pergunta:empty {
+  margin-top: 0;
+}
+
+.guilhoche {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-top: 12px;
+}
+
+.guilhoche path {
+  fill: none;
+  stroke: var(--amarelo-escuro);
+  stroke-width: 1;
+}
+
+/* Resposta */
+
+.falha {
+  padding-top: 40px;
+  font-size: 1.25rem;
+}
+
+.falha button,
+summary {
+  color: var(--azul);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.resposta {
+  display: grid;
+  gap: 16px;
+  padding-top: 24px;
+}
+
+.resposta > * {
+  min-width: 0;
+}
+
+.antiga {
+  opacity: 0.6;
+}
+
+.conclusao {
+  max-width: 24em;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+h2 {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.apoio {
+  max-width: 40em;
+  margin-top: 8px;
+  color: var(--tinta-2);
+}
+
+/* Lista: nome e valor, barra, rendimento e taxa */
+
+.investimentos li {
+  padding-block: 10px;
+}
+
+.linha {
+  position: relative;
+  display: grid;
+  grid-template:
+    'nome nome valor' 1.75rem
+    'barra barra barra' 12px
+    'rendeu taxa taxa' 1.6rem / minmax(0, auto) 1fr auto;
+  row-gap: 3px;
+  align-items: center;
+}
+
+.linha h3 {
+  grid-area: nome;
+  font: inherit;
+}
+
+.linha h3 button {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+/* O botão ocupa a linha toda; só o campo do percentual fica por cima dele. */
+.linha h3 button::before {
+  position: absolute;
+  inset: -4px 0;
+  content: '';
+}
+
+.seta {
+  width: 11px;
+  margin-left: 8px;
+  vertical-align: 0.1em;
+  fill: none;
+  stroke: var(--tinta-2);
+  stroke-width: 1.8;
+}
+
+[aria-expanded='true'] .seta {
+  transform: rotate(180deg);
+}
+
+.linha h3 button:hover,
+.em-foco h3 button {
+  color: var(--azul);
+}
+
+.linha strong {
+  grid-area: valor;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.barra {
+  grid-area: barra;
+  align-self: stretch;
+}
+
+.barra span {
+  display: block;
+  height: 100%;
+  background: var(--azul-claro);
+}
+
+.em-foco .barra span {
+  background: var(--azul);
+}
+
+.rendeu,
+.taxa {
+  font-size: 15px;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+
+.rendeu {
+  grid-area: rendeu;
+}
+
+.taxa {
+  grid-area: taxa;
+  text-align: right;
+}
+
+.taxa .campo {
+  position: relative;
+  isolation: isolate;
+  font-size: 16px;
+  color: var(--tinta);
+  border-bottom-width: 2px;
+}
+
+/* Área de toque maior que o texto. */
+.taxa .campo::before {
+  position: absolute;
+  inset: -12px -14px;
+  z-index: -1;
+  content: '';
+}
+
+/* Detalhe */
+
+.detalhe {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px 6px;
+}
+
+.detalhe p {
+  max-width: 65ch;
+}
+
+.conta {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 2px 8px;
+}
+
+.conta > span {
+  display: contents;
+}
+
+.conta b {
+  text-align: right;
+}
+
+.conta > span:last-child b {
+  border-top: 1px solid;
+}
+
+/* No celular e no tablet, o detalhe abre na própria lista. */
+.escolhido {
+  display: none;
+}
+
+.erro {
+  color: var(--erro);
+}
+
+/* Mês a mês */
+
+.mes-a-mes {
+  container-type: inline-size;
+}
+
+.ao-lado {
+  margin-top: 28px;
+}
+
+.seletor {
+  margin-top: 16px;
+}
+
+.seletor .campo {
+  color: var(--azul);
+  border-bottom-width: 2px;
+}
+
+/* Com largura, o nome de cada linha já aparece no gráfico. */
+@container (min-width: 420px) {
+  .seletor {
+    display: none;
+  }
+}
+
+.grafico {
+  height: 300px;
+  margin-top: 8px;
+}
+
+.ponta path {
+  fill: none;
+  stroke: var(--apagado);
+}
+
+.ponta text {
+  font-size: 15px;
+  fill: var(--tinta-2);
+  stroke: #fff;
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+
+.em-destaque path {
+  stroke: var(--azul);
+}
+
+.em-destaque text {
+  font-weight: 700;
+  fill: var(--azul);
+}
+
+.no-mes {
+  padding: 10px 14px;
+  font-size: 15px;
+  background: #fff;
+  border: 1px solid var(--tinta);
+}
+
+.no-mes p {
+  font-weight: 600;
+}
+
+.no-mes div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+details {
+  margin-top: 20px;
+}
+
+summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.rolagem {
+  max-height: 420px;
+  margin-top: 16px;
+  overflow: auto;
+}
+
+table {
+  width: 100%;
+  font-size: 15px;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 7px 14px 7px 0;
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--linha);
+}
+
+th:first-child {
+  text-align: left;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  font-weight: 600;
+  background: #fff;
+}
+
+/* Rodapé */
+
+.rodape {
+  display: grid;
+  gap: 12px;
+  margin-top: 48px;
+  padding-bottom: calc(40px + env(safe-area-inset-bottom));
+  font-size: 15px;
+  color: var(--tinta-2);
+}
+
+.rodape h2 {
+  font-size: 1.25rem;
+  color: var(--tinta);
+}
+
+.rodape p {
+  max-width: 48em;
+}
+
+.taxas div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 3px;
+  break-inside: avoid;
+}
+
+.taxas dd {
+  color: var(--tinta);
+  text-align: right;
+}
+
+.taxas dd span {
+  white-space: nowrap;
+}
+
+/* Nos celulares mais estreitos, para bilhões caberem ao lado do nome. */
+@media (max-width: 359px) {
+  .linha h3 button,
+  .linha strong {
+    font-size: 16px;
+  }
+}
+
+/* Tablet */
+
+@media (min-width: 600px) {
+  .largura {
+    --margem: 32px;
+  }
+
+  .guilhoche {
+    height: 72px;
+    margin-top: 20px;
+  }
+
+  .resposta {
+    gap: 24px;
+    padding-top: 40px;
+  }
+
+  .conclusao {
+    font-size: clamp(28px, 3.2vw, 40px);
+  }
+
+  .investimentos li {
+    padding-block: 12px;
+  }
+
+  .linha {
+    grid-template-rows: 1.9rem 20px 1.7rem;
+  }
+
+  .linha h3 button,
+  .linha strong {
+    font-size: 1.1875rem;
+  }
+
+  .rendeu,
+  .taxa,
+  .taxa .campo {
+    font-size: 16px;
+  }
+
+  .grafico {
+    height: 360px;
+  }
+
+  .taxas {
+    max-width: 440px;
+  }
+}
+
+/* Computador: lista de um lado, detalhe e gráfico do outro */
+
+@media (min-width: 1024px) {
+  .largura {
+    --margem: 40px;
+  }
+
+  .resposta {
+    grid-template-columns: 1fr 1fr;
+    gap: 36px clamp(48px, 6vw, 88px);
+    align-items: start;
+    padding-top: 52px;
+  }
+
+  .resumo {
+    grid-column: 1 / -1;
+  }
+
+  .investimentos li:first-child {
+    padding-top: 0;
+  }
+
+  .seta {
+    display: none;
+  }
+
+  .ao-lado {
+    display: grid;
+    gap: 40px;
+    margin-top: 0;
+  }
+
+  .ao-lado > * {
+    min-width: 0;
+  }
+
+  .escolhido {
+    display: block;
+  }
+
+  .grafico {
+    height: 320px;
+  }
+
+  .rodape {
+    margin-top: 72px;
+  }
+
+  .taxas {
+    columns: 2;
+    column-gap: clamp(48px, 6vw, 88px);
+    max-width: none;
+  }
+}

@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from unittest.mock import ANY
 
 import pytest
 
@@ -91,6 +92,24 @@ def teste_informa_premissas_e_titulos(api, dados):
         ("Tesouro Prefixado", "2029-01-01"),
         ("Tesouro IPCA+", "2027-05-15"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("mudanca", "aviso"),
+    [
+        ({"prazo_meses": 5, "aporte_mensal": 0}, "antes de 6 meses."),
+        ({"prazo_meses": 6, "aporte_mensal": 0}, None),
+        ({"prazo_meses": 6, "aporte_mensal": 100}, "5 últimos depósitos"),
+    ],
+)
+def teste_avisa_do_prazo_minimo_de_lci_e_lca(api, dados, mudanca, aviso):
+    produtos = api.post("/simulacoes", json=PEDIDO | mudanca).json()["produtos"]
+    avisos = {p["codigo"]: p["avisos"] for p in produtos}
+
+    assert avisos.pop("lci_lca") == ([] if aviso is None else [ANY])
+    if aviso:
+        assert aviso in next(p for p in produtos if p["codigo"] == "lci_lca")["avisos"][0]
+    assert not any(avisos.values())
 
 
 @pytest.mark.parametrize(

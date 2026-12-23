@@ -13,7 +13,7 @@ env:
   POSTGRES_PASSWORD: valor-ficticio
 
 jobs:
-  testes:
+  api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -22,7 +22,22 @@ jobs:
       - run: docker compose run --rm --no-deps testes ruff format --check .
       - run: docker compose run --rm testes
 
-  imagem:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose --profile testes build testes-web
+      - run: docker compose run --rm testes-web sh -c "npx next typegen && npm run lint"
+      - run: docker compose run --rm testes-web
+
+  telas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose --profile testes build testes-telas
+      - run: docker compose run --rm testes-telas
+
+  imagens:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from simulador import calculo
+from simulador import calculo, regras
 from simulador.banco import obter_sessao
 from simulador.config import hoje
 from simulador.modelos import TituloTesouro, Valor
@@ -19,7 +19,6 @@ OBSERVACOES = [
     "Cada mês conta como 21 dias úteis.",
     "Títulos do Tesouro rendem a taxa contratada até o fim, sem variação de preço no caminho.",
     "A taxa da B3 não é descontada da base do imposto.",
-    "Prazo mínimo de LCI e LCA não é verificado.",
 ]
 
 router = APIRouter(tags=["simulações"])
@@ -94,6 +93,7 @@ class ProdutoResposta(BaseModel):
     custodia: Decimal
     liquido: Decimal
     rendimento_liquido: Decimal
+    avisos: list[str]
     evolucao: list[PosicaoResposta]
 
 
@@ -147,7 +147,7 @@ def simular(pedido: Pedido, sessao: Sessao, hoje: Hoje) -> SimulacaoResposta:
         calculo.tesouro_prefixado(titulo_prefixado.taxa_compra / 100),
         calculo.tesouro_ipca(ipca.valor / 100, titulo_ipca.taxa_compra / 100),
     ]
-    respostas = [_montar(produto, calculo.simular(produto, plano)) for produto in produtos]
+    respostas = [_montar(produto, plano) for produto in produtos]
     return SimulacaoResposta(
         aviso=AVISO,
         inicio=inicio,
@@ -165,7 +165,8 @@ def simular(pedido: Pedido, sessao: Sessao, hoje: Hoje) -> SimulacaoResposta:
     )
 
 
-def _montar(produto: calculo.Produto, evolucao: list[calculo.Posicao]) -> ProdutoResposta:
+def _montar(produto: calculo.Produto, plano: calculo.Plano) -> ProdutoResposta:
+    evolucao = calculo.simular(produto, plano)
     fim = evolucao[-1]
     return ProdutoResposta(
         codigo=produto.codigo,
@@ -177,8 +178,21 @@ def _montar(produto: calculo.Produto, evolucao: list[calculo.Posicao]) -> Produt
         custodia=fim.custodia,
         liquido=fim.liquido,
         rendimento_liquido=fim.rendimento_liquido,
+        avisos=_avisos_lci_lca(plano) if produto.codigo == "lci_lca" else [],
         evolucao=evolucao,
     )
+
+
+def _avisos_lci_lca(plano: calculo.Plano) -> list[str]:
+    minimo = regras.LCI_LCA_PRAZO_MINIMO_MESES
+    if plano.meses < minimo:
+        return [f"LCI e LCA não podem ser sacadas antes de {minimo} meses."]
+    if plano.aporte_mensal:
+        return [
+            f"os {minimo - 1} últimos depósitos ainda não poderiam ser sacados, "
+            f"porque LCI e LCA exigem {minimo} meses."
+        ]
+    return []
 
 
 def _ultimo(sessao: Session, codigo: str):

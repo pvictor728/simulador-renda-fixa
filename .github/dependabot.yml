@@ -8,8 +8,20 @@ updates:
       menores:
         update-types: [minor, patch]
 
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      menores:
+        update-types: [minor, patch]
+    ignore:
+      # O typescript-eslint ainda não aceita o TypeScript 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: docker
-    directory: /api
+    directories: [/api, /web]
     schedule:
       interval: weekly
     groups:
