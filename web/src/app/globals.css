@@ -170,9 +170,14 @@ button {
 
 /* Resposta */
 
-.falha {
-  padding-top: 40px;
+.falha,
+.ligando {
+  padding-top: 24px;
   font-size: 1.25rem;
+}
+
+.ligando:empty {
+  padding: 0;
 }
 
 .falha button,

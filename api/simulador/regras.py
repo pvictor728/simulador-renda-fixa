@@ -43,8 +43,6 @@ IR_LCI_LCA = (
 # Resoluções CMN 4.410/2015 e 5.006/2022, com a redação da 5.215/2025
 LCI_LCA_PRAZO_MINIMO_MESES = 6
 
-ISENTO = (RegraIR(desde=date.min, faixas=_unica("0")),)
-
 # Decreto 6.306/2007, anexo: % do rendimento, do 1º ao 29º dia.
 IOF = tuple(
     Decimal(p) / 100

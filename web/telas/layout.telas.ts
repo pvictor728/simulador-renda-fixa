@@ -89,6 +89,34 @@ for (const width of [320, 768, 1366]) {
   })
 }
 
+for (const width of [320, 768, 1366]) {
+  test(`API dormindo em ${width}px`, async ({ page }) => {
+    let dormindo = true
+    await page.route('**/api/simulacoes', (rota) =>
+      dormindo ? rota.fulfill({ status: 502, json: {} }) : rota.continue(),
+    )
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    await expect(page.locator('.linha').first()).toBeVisible()
+    await page.getByLabel('Por quanto tempo').selectOption('30 anos')
+    await expect(page.getByText('Ligando o servidor, leva até um minuto.')).toBeVisible()
+    await expect(page.locator('.antiga')).toBeVisible()
+    expect(await problemas(page)).toEqual([])
+
+    dormindo = false
+    await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+    await expect(page.locator('.grafico')).toContainText('30 anos')
+    await expect(page.getByText('Ligando o servidor')).toHaveCount(0)
+  })
+}
+
+test('abre sem nada guardado e sem API', async ({ page }) => {
+  test.skip(Boolean(process.env.ENDERECO), 'depende de uma tela sem API')
+  await page.goto('http://localhost:3002')
+  await expect(page.getByText('Ligando o servidor, leva até um minuto.')).toBeVisible()
+  await expect(page.getByLabel('Por quanto tempo')).toBeEditable()
+})
+
 /** Procura rolagem lateral, texto cortado ou sobreposto e linhas diferentes entre si. */
 function problemas(page: Page) {
   return page.evaluate(() => {

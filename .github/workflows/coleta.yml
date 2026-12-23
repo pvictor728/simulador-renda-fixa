@@ -1,0 +1,40 @@
+name: Coleta
+
+on:
+  schedule:
+    - cron: "37 21 * * *"
+      timezone: America/Fortaleza
+  workflow_dispatch:
+  # Tabelas novas chegam ao banco assim que entram na main.
+  push:
+    branches: [main]
+    paths: [api/migrations/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coleta
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_NAME: postgres
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: certificados/supabase.crt
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t simulador-api api
+      - name: Migração e coleta
+        run: |
+          rodar() {
+            docker run --rm -e DB_HOST -e DB_USER -e DB_PASSWORD -e DB_NAME \
+              -e PGSSLMODE -e PGSSLROOTCERT simulador-api "$@"
+          }
+          rodar alembic upgrade head
+          rodar python -m simulador.coleta

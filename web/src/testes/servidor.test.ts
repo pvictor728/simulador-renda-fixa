@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest'
 import { POST } from '@/app/api/simulacoes/route'
-import { buscarUltimaColeta, listarIndicadores, simular } from '@/lib/servidor'
+import { buscarDados } from '@/lib/servidor'
 import type { Pedido } from '@/lib/tipos'
 
 const PEDIDO: Pedido = {
@@ -50,12 +50,21 @@ it('responde 502 quando a API está fora do ar', async () => {
   expect((await chamarRota()).status).toBe(502)
 })
 
-it('a página recebe uma mensagem, e não uma exceção', async () => {
-  responder(foraDoAr)
-  expect(await listarIndicadores()).toEqual([])
-  expect(await buscarUltimaColeta()).toBeNull()
-  expect(await simular(PEDIDO)).toMatchObject({ simulacao: null, erro: expect.any(String) })
+it('repassa o tipo da resposta, para a tela reconhecer a página do Render', async () => {
+  responder(() => new Response('<html>', { headers: { 'Content-Type': 'text/html' } }))
+  expect((await chamarRota()).headers.get('Content-Type')).toBe('text/html')
+})
 
-  responder(() => new Response(null, { status: 503 }))
-  expect((await simular(PEDIDO)).erro).toContain('ainda não foram coletados')
+it('só entrega os dados da página quando estão completos', async () => {
+  responder(() => Response.json({ produtos: [] }))
+  expect(await buscarDados(PEDIDO)).toMatchObject({ simulacao: { produtos: [] } })
+
+  responder(foraDoAr)
+  await expect(buscarDados(PEDIDO)).rejects.toThrow()
+
+  responder(() => new Response('<html>', { headers: { 'Content-Type': 'text/html' } }))
+  await expect(buscarDados(PEDIDO)).rejects.toThrow('ainda está ligando')
+
+  responder(() => Response.json({}, { status: 503 }))
+  await expect(buscarDados(PEDIDO)).rejects.toThrow('ainda não foram coletados')
 })

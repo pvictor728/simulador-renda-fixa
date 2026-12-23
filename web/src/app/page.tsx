@@ -1,6 +1,6 @@
 import { connection } from 'next/server'
 import { Simulador } from '@/componentes/Simulador'
-import { buscarUltimaColeta, listarIndicadores, simular } from '@/lib/servidor'
+import { dadosDaPagina } from '@/lib/servidor'
 import type { Pedido } from '@/lib/tipos'
 
 const PEDIDO_INICIAL: Pedido = {
@@ -13,18 +13,14 @@ const PEDIDO_INICIAL: Pedido = {
 
 export default async function Pagina() {
   await connection()
-  const [indicadores, ultimaColeta, resultado] = await Promise.all([
-    listarIndicadores(),
-    buscarUltimaColeta(),
-    simular(PEDIDO_INICIAL),
-  ])
+  const dados = await dadosDaPagina(PEDIDO_INICIAL)
 
   return (
     <Simulador
       pedidoInicial={PEDIDO_INICIAL}
-      resultadoInicial={resultado}
-      ultimaColeta={ultimaColeta}
-      poupanca={indicadores.find((indicador) => indicador.codigo === 'poupanca')}
+      simulacaoInicial={dados?.simulacao}
+      ultimaColeta={dados?.ultimaColeta}
+      poupanca={dados?.indicadores.find((indicador) => indicador.codigo === 'poupanca')}
     />
   )
 }

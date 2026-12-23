@@ -4,6 +4,8 @@
 
 Projeto pessoal que compara quanto um valor renderia em poupança, CDB, LCI/LCA e Tesouro Direto, já com impostos e taxas. Usa dados do Banco Central e do Tesouro Nacional.
 
+<!-- Endereço do site: incluir aqui depois de publicar. -->
+
 As simulações mantêm as taxas atuais até o fim do prazo e não são recomendação de investimento.
 
 <p>
@@ -16,6 +18,7 @@ As simulações mantêm as taxas atuais até o fim do prazo e não são recomend
 - **Tela:** Next.js, React, TypeScript e Recharts
 - **API:** Python, FastAPI, SQLAlchemy e PostgreSQL
 - **Testes e entrega:** pytest, Vitest, Playwright, Docker e GitHub Actions
+- **Publicação:** Vercel (tela), Render (API), Supabase (banco) e GitHub Actions (coleta diária)
 
 ## Como rodar
 
@@ -66,6 +69,7 @@ Fontes: [Lei 11.033/2004](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/20
 
 ## Limitações
 
+- No plano grátis, a API desliga após 15 minutos sem visitas. A página abre com o último resultado guardado, e a primeira conta nova leva cerca de um minuto.
 - O prazo mínimo de 6 meses de LCI e LCA gera um aviso, mas não muda o cálculo.
 - Os títulos do Tesouro são simulados até o fim do prazo, sem variação de preço no caminho.
 - A lista de títulos inclui alguns que o Tesouro já não oferece para compra.

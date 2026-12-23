@@ -1,9 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Simulador } from '@/componentes/Simulador'
-import { falha } from '@/lib/resultado'
-import type { Codigo, Pedido, Produto, Resultado, Simulacao } from '@/lib/tipos'
+import type { Codigo, Pedido, Produto, Simulacao } from '@/lib/tipos'
 
 const pedidos: Pedido[] = []
 let responder: () => Response | Promise<Response>
@@ -66,20 +65,25 @@ beforeEach(() => {
 
 const pausa = () => new Promise((resolver) => setTimeout(resolver, 400))
 
-function abrir(resultado: Resultado = { simulacao: SIMULACAO, erro: null }) {
-  render(<Simulador pedidoInicial={PEDIDO} resultadoInicial={resultado} />)
+function abrir(simulacao: Simulacao | undefined = SIMULACAO) {
+  render(<Simulador pedidoInicial={PEDIDO} simulacaoInicial={simulacao} />)
 }
 
-it('usa o resultado que veio do servidor, sem pedir de novo', async () => {
+it('abre com o resultado guardado e confere em segundo plano', async () => {
+  responder = () => Response.json({ ...SIMULACAO, produtos: [produto('cdb', 'CDB', 15000)] })
   abrir()
 
   expect(screen.getByText(/^A LCI\/LCA termina na frente, com R\$\s14\.387,71/)).toBeVisible()
+  expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false')
+  expect((await screen.findAllByText('R$ 15.000,00'))[0]).toBeVisible()
   await pausa()
-  expect(pedidos).toEqual([])
+  expect(pedidos).toEqual([PEDIDO])
 })
 
 it('recalcula uma vez só depois que a pessoa para de digitar', async () => {
   abrir()
+  await waitFor(() => expect(pedidos).toHaveLength(1))
+  pedidos.length = 0
   const campo = screen.getByLabelText('Valor para guardar agora, em reais')
 
   await userEvent.clear(campo)
@@ -159,28 +163,74 @@ it('troca o destaque do gráfico sem abrir a conta', async () => {
   expect(screen.getByRole('heading', { name: 'Poupança', level: 2 })).toBeInTheDocument()
 })
 
-it('abre com o erro e tenta de novo', async () => {
-  abrir(falha('Servidor fora do ar'))
-  expect(screen.getByRole('alert')).toHaveTextContent('Servidor fora do ar')
+it('mostra o erro definitivo e tenta de novo', async () => {
+  responder = () => Response.json({ detail: 'sem dados' }, { status: 503 })
+  render(<Simulador pedidoInicial={PEDIDO} />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('ainda não foram coletados')
 
+  responder = () => Response.json(SIMULACAO)
   await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
 
   expect(await screen.findByText(/termina na frente/)).toBeVisible()
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
-it('mantém o último resultado quando um novo cálculo falha', async () => {
-  responder = () => Promise.reject(new TypeError('Failed to fetch'))
-  abrir()
+describe('com a API dormindo', () => {
+  const paginaDoRender = () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } })
+  const passar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const mudarPrazo = () =>
+    fireEvent.change(screen.getByLabelText('Por quanto tempo'), { target: { value: '12' } })
+  const aviso = () => within(screen.getByRole('main')).getByRole('status')
 
-  await userEvent.selectOptions(screen.getByLabelText('Por quanto tempo'), '1 ano')
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível calcular')
-  expect(screen.getByText(/termina na frente/)).toBeVisible()
+  it('avisa, mantém os números anteriores e tenta de novo sozinha', async () => {
+    responder = paginaDoRender
+    abrir()
+    await passar(10_000)
+    // Quem ainda não mudou nada não precisa saber.
+    expect(aviso()).toBeEmptyDOMElement()
+
+    mudarPrazo()
+    await passar(500)
+    expect(aviso()).toHaveTextContent('Ligando o servidor, leva até um minuto.')
+    expect(aviso()).toHaveTextContent('ainda são da conta anterior')
+    expect(screen.getByText(/termina na frente/).closest('.resposta')).toHaveClass('antiga')
+
+    responder = () => Response.json(SIMULACAO)
+    await passar(3_000)
+    expect(aviso()).toBeEmptyDOMElement()
+    expect(screen.getByText(/termina na frente/).closest('.resposta')).not.toHaveClass('antiga')
+    expect(pedidos.at(-1)?.prazo_meses).toBe(12)
+  })
+
+  it('avisa quando a resposta só está demorando', async () => {
+    responder = () => new Promise<Response>(() => {})
+    abrir()
+    mudarPrazo()
+    await passar(3_000)
+    expect(aviso()).toBeEmptyDOMElement()
+    await passar(2_000)
+    expect(aviso()).toHaveTextContent('Ligando o servidor')
+  })
+
+  it('desiste depois de três minutos, sem apagar o último resultado', async () => {
+    responder = () => Promise.reject(new TypeError('Failed to fetch'))
+    abrir()
+    mudarPrazo()
+    await passar(190_000)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível calcular')
+    expect(screen.getByText(/termina na frente/)).toBeVisible()
+    const total = pedidos.length
+    await passar(60_000)
+    expect(pedidos).toHaveLength(total)
+  })
 })
 
 it('avisa só quando as taxas estão velhas', () => {
-  const props = { pedidoInicial: PEDIDO, resultadoInicial: { simulacao: SIMULACAO, erro: null } }
+  const props = { pedidoInicial: PEDIDO, simulacaoInicial: SIMULACAO }
   const { rerender } = render(
     <Simulador {...props} ultimaColeta={{ data: '2026-12-15', atrasada: false }} />,
   )

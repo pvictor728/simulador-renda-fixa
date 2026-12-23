@@ -1,0 +1,28 @@
+# Publica a API no Render. O banco fica no Supabase e a tela, na Vercel.
+services:
+  - type: web
+    name: simulador-renda-fixa-api
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerContext: ./api
+    dockerfilePath: ./api/Dockerfile
+    healthCheckPath: /saude
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - api/**
+        - render.yaml
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: postgres
+      - key: PGSSLMODE
+        value: verify-full
+      - key: PGSSLROOTCERT
+        value: certificados/supabase.crt

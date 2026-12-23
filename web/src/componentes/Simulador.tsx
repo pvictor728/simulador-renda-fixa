@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { data, emReaisCurto } from '@/lib/formato'
 import { conclusao } from '@/lib/frases'
-import type { Codigo, Indicador, Pedido, Resultado, UltimaColeta, Valores } from '@/lib/tipos'
+import type { Codigo, Indicador, Pedido, Simulacao, UltimaColeta, Valores } from '@/lib/tipos'
 import { useSimulacao } from '@/lib/useSimulacao'
 import { CampoLista } from './CampoLista'
 import { Detalhe } from './Detalhe'
@@ -14,20 +14,20 @@ import { Rodape } from './Rodape'
 
 interface Props {
   pedidoInicial: Pedido
-  resultadoInicial: Resultado
+  simulacaoInicial?: Simulacao
   poupanca?: Indicador
   ultimaColeta?: UltimaColeta | null
 }
 
-export function Simulador({ pedidoInicial, resultadoInicial, poupanca, ultimaColeta }: Props) {
+export function Simulador({ pedidoInicial, simulacaoInicial, poupanca, ultimaColeta }: Props) {
   const [valores, setValores] = useState<Valores>(pedidoInicial)
   const [aberto, setAberto] = useState<Codigo | null>(null)
   const [escolhido, setEscolhido] = useState<Codigo | null>(null)
   const pedido = completo(valores) ? valores : null
-  const { simulacao, erro, calculando, tentarDeNovo } = useSimulacao(
+  const { simulacao, erro, calculando, ligando, tentarDeNovo } = useSimulacao(
     pedido,
     pedidoInicial,
-    resultadoInicial,
+    simulacaoInicial ?? null,
   )
   const primeiro = simulacao?.produtos[0]
   const destaque = simulacao?.produtos.find((p) => p.codigo === escolhido) ?? primeiro
@@ -46,6 +46,11 @@ export function Simulador({ pedidoInicial, resultadoInicial, poupanca, ultimaCol
       <Pergunta inicial={pedidoInicial} valores={valores} aoMudar={mudar} />
 
       <main className="largura" aria-busy={calculando}>
+        <p className="ligando" role="status">
+          {ligando && 'Ligando o servidor, leva até um minuto. '}
+          {ligando && simulacao && 'Os números abaixo ainda são da conta anterior.'}
+          {!ligando && !simulacao && calculando && 'Calculando.'}
+        </p>
         {erro && (
           <p className="falha" role="alert">
             {erro}{' '}

@@ -4,7 +4,7 @@ from alembic.config import Config as ConfigAlembic
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
 
-from simulador.api import app
+from simulador.api import app, recentes
 from simulador.banco import NovaSessao
 from simulador.config import config
 from simulador.modelos import Coleta, TituloTesouro, Valor
@@ -29,5 +29,6 @@ def sessao():
 
 @pytest.fixture
 def api():
+    recentes.clear()
     with TestClient(app) as cliente:
         yield cliente

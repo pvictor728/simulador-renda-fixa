@@ -16,6 +16,7 @@ export default defineConfig({
         { command: 'node telas/api-falsa.ts', url: 'http://localhost:8000/indicadores/ultimos' },
         tela(3000, 'http://localhost:8000'),
         tela(3001, 'http://localhost:8000/atrasada'),
+        tela(3002, 'http://localhost:8999'),
       ],
 })
 

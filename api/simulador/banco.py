@@ -6,7 +6,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from simulador.config import config
 
-engine = create_engine(config.url_banco, pool_pre_ping=True)
+engine = create_engine(
+    config.url_banco,
+    pool_pre_ping=True,
+    pool_size=3,
+    max_overflow=2,
+    connect_args={"connect_timeout": 10},
+)
 NovaSessao = sessionmaker(engine)
 
 

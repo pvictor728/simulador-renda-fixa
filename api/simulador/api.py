@@ -1,8 +1,11 @@
 import datetime
+import time
+from collections import deque
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -25,6 +28,28 @@ Sessao = Annotated[Session, Depends(obter_sessao)]
 
 
 DIAS_UTEIS_ATE_AVISAR = 3
+
+# No plano grátis do Render, a simulação mais longa leva perto de 2 segundos.
+PEDIDOS_POR_MINUTO = 30
+recentes: deque[float] = deque()
+
+
+@app.middleware("http")
+async def limitar_pedidos(pedido: Request, seguir):
+    """Limite único para todos: os pedidos da tela chegam sempre do endereço da Vercel."""
+    if pedido.url.path == "/saude":
+        return await seguir(pedido)
+    agora = time.monotonic()
+    while recentes and recentes[0] <= agora - 60:
+        recentes.popleft()
+    if len(recentes) >= PEDIDOS_POR_MINUTO:
+        return JSONResponse(
+            {"detail": "Muitos pedidos. Tente de novo em instantes."},
+            status_code=429,
+            headers={"Retry-After": "10"},
+        )
+    recentes.append(agora)
+    return await seguir(pedido)
 
 
 class IndicadorResposta(BaseModel):

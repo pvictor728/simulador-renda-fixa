@@ -3,11 +3,16 @@ import { falha, FORA_DO_AR, lerResultado } from './resultado'
 import type { Pedido, Resultado, Simulacao } from './tipos'
 
 const ESPERA_MS = 300
+const DEMORA_MS = 4_000
+const ENTRE_TENTATIVAS_MS = 3_000
+const DESISTE_EM_MS = 180_000
 
 interface Resposta {
-  chave: string
+  chave: string | null
   simulacao: Simulacao | null
   erro: string | null
+  /** Falso enquanto o resultado é o que veio guardado com a página. */
+  conferida: boolean
 }
 
 const montarChave = (pedido: Pedido, tentativa: number) => JSON.stringify({ pedido, tentativa })
@@ -16,28 +21,39 @@ const montarChave = (pedido: Pedido, tentativa: number) => JSON.stringify({ pedi
 export function useSimulacao(
   pedido: Pedido | null,
   pedidoInicial: Pedido,
-  resultadoInicial: Resultado,
+  simulacaoInicial: Simulacao | null,
 ) {
   const [tentativa, setTentativa] = useState(0)
+  const [ligando, setLigando] = useState(false)
   const [resposta, setResposta] = useState<Resposta>(() => ({
-    chave: montarChave(pedidoInicial, 0),
-    ...resultadoInicial,
+    chave: simulacaoInicial && montarChave(pedidoInicial, 0),
+    simulacao: simulacaoInicial,
+    erro: null,
+    conferida: false,
   }))
   const chave = pedido && montarChave(pedido, tentativa)
   const calculando = chave !== null && resposta.chave !== chave
+  // O primeiro pedido sai mesmo com o resultado na tela: ele liga a API e traz as taxas do dia.
+  const pendente = calculando || (chave !== null && !resposta.conferida)
 
   useEffect(() => {
-    if (!chave || !calculando) return
+    if (!chave || !pendente) return
     const { pedido } = JSON.parse(chave) as { pedido: Pedido }
     const cancelar = new AbortController()
 
     const espera = setTimeout(async () => {
-      const resultado = await pedir(pedido, cancelar.signal)
+      const demora = setTimeout(() => setLigando(true), DEMORA_MS)
+      cancelar.signal.addEventListener('abort', () => clearTimeout(demora))
+      const resultado = await insistir(pedido, cancelar.signal, () => setLigando(true))
       if (cancelar.signal.aborted) return
+      clearTimeout(demora)
+      setLigando(false)
       setResposta((anterior) => ({
         chave,
         simulacao: resultado.simulacao ?? anterior.simulacao,
-        erro: resultado.erro,
+        // Se só a conferência falhou, o que está na tela continua valendo.
+        erro: anterior.chave === chave ? null : resultado.erro,
+        conferida: true,
       }))
     }, ESPERA_MS)
 
@@ -45,17 +61,35 @@ export function useSimulacao(
       clearTimeout(espera)
       cancelar.abort()
     }
-  }, [chave, calculando])
+  }, [chave, pendente])
 
   return {
     simulacao: resposta.simulacao,
-    erro: resposta.erro,
+    erro: calculando ? null : resposta.erro,
     calculando,
+    ligando: calculando && ligando,
     tentarDeNovo: () => setTentativa((n) => n + 1),
   }
 }
 
-async function pedir(pedido: Pedido, signal: AbortSignal): Promise<Resultado> {
+/** Repete enquanto a API estiver ligando. */
+async function insistir(
+  pedido: Pedido,
+  signal: AbortSignal,
+  aoRepetir: () => void,
+): Promise<Resultado> {
+  const limite = Date.now() + DESISTE_EM_MS
+  while (true) {
+    const resultado = await pedir(pedido, signal)
+    if (resultado) return resultado
+    if (signal.aborted || Date.now() > limite) return falha(FORA_DO_AR)
+    aoRepetir()
+    await new Promise((resolver) => setTimeout(resolver, ENTRE_TENTATIVAS_MS))
+    if (signal.aborted) return falha(FORA_DO_AR)
+  }
+}
+
+async function pedir(pedido: Pedido, signal: AbortSignal): Promise<Resultado | null> {
   try {
     const resposta = await fetch('/api/simulacoes', {
       method: 'POST',
@@ -65,6 +99,6 @@ async function pedir(pedido: Pedido, signal: AbortSignal): Promise<Resultado> {
     })
     return await lerResultado(resposta)
   } catch {
-    return falha(FORA_DO_AR)
+    return null
   }
 }

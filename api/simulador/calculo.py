@@ -1,10 +1,12 @@
 """Cálculo dos investimentos. Taxas em fração: 0.1375 é 13,75%."""
 
+from bisect import bisect_left
 from calendar import monthrange
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import accumulate, pairwise
 
 from simulador import regras
 from simulador.regras import RegraIR
@@ -27,10 +29,12 @@ class Produto:
     codigo: str
     nome: str
     fator_mensal: Decimal
+    # Vazio quando é isento.
     ir: tuple[RegraIR, ...]
     iof: bool = False
     # Valor livre da custódia da B3; None quando não há custódia.
     custodia_isencao: Decimal | None = None
+    # Só para produtos isentos.
     so_mes_completo: bool = False
 
 
@@ -59,33 +63,40 @@ def simular(produto: Produto, plano: Plano) -> list[Posicao]:
     """Posição a cada mês. Os aportes entram no começo do mês, a partir do primeiro."""
     datas = [somar_meses(plano.inicio, n) for n in range(plano.meses + 1)]
     fatores = [produto.fator_mensal**n for n in range(plano.meses + 1)]
-    aportes = [plano.valor_inicial + plano.aporte_mensal]
-    aportes += [plano.aporte_mensal] * (plano.meses - 1)
-    custodia = Decimal(0)
+    # somas[n] é quanto n aportes seguidos de R$ 1 renderam até agora.
+    somas = list(accumulate(fator - 1 for fator in fatores))
+    investido = plano.valor_inicial
+    aportes = custodia = Decimal(0)
     posicoes = []
 
     for mes in range(1, plano.meses + 1):
-        resgate = datas[mes]
-        bruto = iof = ir = Decimal(0)
-        for n, aporte in enumerate(aportes[:mes]):
-            if not aporte:
-                continue
-            aplicacao = datas[n]
-            rendendo = meses_completos(aplicacao, resgate) if produto.so_mes_completo else mes - n
-            saldo = aporte * fatores[rendendo]
-            dias = (resgate - aplicacao).days
-            rendimento = saldo - aporte
-            iof_do_aporte = rendimento * regras.aliquota_iof(dias) if produto.iof else Decimal(0)
-            bruto += saldo
-            iof += iof_do_aporte
-            ir += (rendimento - iof_do_aporte) * regras.aliquota_ir(produto.ir, aplicacao, dias)
+        # Quantos meses já renderam o valor inicial e o aporte deste mês.
+        do_inicial, do_aporte = mes, 1
+        if produto.so_mes_completo:
+            do_inicial = meses_completos(datas[0], datas[mes])
+            do_aporte = meses_completos(datas[mes - 1], datas[mes])
+        inicial = plano.valor_inicial * fatores[do_inicial]
+        aportes = aportes * produto.fator_mensal + plano.aporte_mensal * fatores[do_aporte]
+        investido += plano.aporte_mensal
+        bruto = inicial + aportes
+
+        iof = ir = Decimal(0)
+        for inicio, fim in _faixas(produto, datas[:mes], datas[mes]):
+            rendimento = plano.aporte_mensal * (somas[mes - inicio] - somas[mes - fim])
+            if inicio == 0:
+                rendimento += inicial - plano.valor_inicial
+            dias = (datas[mes] - datas[inicio]).days
+            iof_da_faixa = rendimento * regras.aliquota_iof(dias) if produto.iof else Decimal(0)
+            iof += iof_da_faixa
+            ir += (rendimento - iof_da_faixa) * regras.aliquota_ir(produto.ir, datas[inicio], dias)
+
         if produto.custodia_isencao is not None:
             custodia += max(bruto - produto.custodia_isencao, 0) * regras.CUSTODIA_AO_ANO / 12
         posicoes.append(
             Posicao(
                 mes=mes,
-                data=resgate,
-                investido=centavos(sum(aportes[:mes])),
+                data=datas[mes],
+                investido=centavos(investido),
                 bruto=centavos(bruto),
                 iof=centavos(iof),
                 ir=centavos(ir),
@@ -93,6 +104,25 @@ def simular(produto: Produto, plano: Plano) -> list[Posicao]:
             )
         )
     return posicoes
+
+
+def _faixas(produto: Produto, aplicacoes: list[date], resgate: date) -> Iterable[tuple[int, int]]:
+    """Agrupa os aportes seguidos que pagam as mesmas alíquotas.
+
+    Sem isso, cada mês teria de percorrer todos os aportes anteriores.
+    """
+    if not produto.ir:
+        return []
+    cortes = {0, len(aplicacoes)}
+    for regra in produto.ir:
+        cortes.add(bisect_left(aplicacoes, regra.desde))
+        for faixa in regra.faixas:
+            if faixa.ate_dias is not None:
+                cortes.add(bisect_left(aplicacoes, resgate - timedelta(days=faixa.ate_dias)))
+    if produto.iof:
+        # Só o último aporte pode ter menos de 30 dias.
+        cortes.add(len(aplicacoes) - 1)
+    return pairwise(sorted(cortes))
 
 
 def cdb(cdi: Decimal, percentual: Decimal) -> Produto:
@@ -109,7 +139,7 @@ def poupanca(meta_selic: Decimal, tr: Decimal) -> Produto:
     else:
         adicional = _ao_mes(meta_selic * regras.POUPANCA_PARTE_DA_SELIC) - 1
     fator = (1 + tr) * (1 + adicional)
-    return Produto("poupanca", "Poupança", fator, ir=regras.ISENTO, so_mes_completo=True)
+    return Produto("poupanca", "Poupança", fator, ir=(), so_mes_completo=True)
 
 
 def tesouro_selic(selic: Decimal, taxa: Decimal) -> Produto:
